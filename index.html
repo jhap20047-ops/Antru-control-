@@ -542,7 +542,7 @@
   } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
   // Only this account can use the control panel. Firestore rules enforce the same email.
-  const ADMIN_EMAIL = "jhap20046@gmail.com";
+  const ADMIN_EMAILS = ["jhap20046@gmail.com", "princejha01@zohomail.in"];
 
   const firebaseConfig = {
     apiKey: "AIzaSyC2wgnRyUnCG7Xi0Jgd4iKn1fGdMVOyI6Q",
@@ -614,9 +614,9 @@
   onAuthStateChanged(auth, u => {
     unsubs.forEach(f => f()); unsubs = [];
     if (!u) { me = null; showLogin(""); return; }
-    if (u.email !== ADMIN_EMAIL) {
+    if (!ADMIN_EMAILS.includes((u.email || "").toLowerCase())) {
       signOut(auth);
-      showLogin("Ye account admin nahi hai. Sirf " + ADMIN_EMAIL + " se login ho sakta hai.");
+      showLogin("Ye account admin nahi hai. Sirf " + ADMIN_EMAILS.join(" ya ") + " se login ho sakta hai.");
       return;
     }
     me = u.email;
@@ -638,13 +638,9 @@
     }, e => toast(friendly(e), "err")));
     unsubs.push(onSnapshot(collection(db, "transferRequests"), s => {
       transfers = s.docs.map(d => ({ id:d.id, ...d.data() })).sort((x,y)=>toMs(y.createdAt)-toMs(x.createdAt));
-      console.log("[DEBUG transfers] docs:", transfers.length, transfers.map(t => ({id:t.id, status:t.status, receiver:t.receiverName})));
-      const p=transfers.filter(x=>x.status==="Pending").length;
-      toast("DEBUG Transfers: total " + transfers.length + ", Pending " + p);
-      try { renderTransfers(); } catch (err) { console.error("[DEBUG] renderTransfers failed", err); toast("DEBUG renderTransfers error: " + err.message, "err"); }
-      try { renderOverview(); } catch (err) { console.error("[DEBUG] renderOverview failed", err); }
-      $("navTransfers").style.display=p?"inline-block":"none"; $("navTransfers").textContent=p||"";
-    }, e => { console.error("[DEBUG] transferRequests listener error", e.code, e.message); toast("DEBUG transfers error: " + (e.code||"") + " " + e.message, "err"); }));
+      renderTransfers(); renderOverview();
+      const p=transfers.filter(x=>x.status==="Pending").length; $("navTransfers").style.display=p?"inline-block":"none"; $("navTransfers").textContent=p||"";
+    }, e => toast(friendly(e), "err")));
     unsubs.push(onSnapshot(collection(db, "transactions"), s => {
       txs = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => toMs(b.createdAt) - toMs(a.createdAt));
       renderTx(); renderOverview();
@@ -1476,31 +1472,4 @@
         : `<img src="${esc(a.imageUrl)}" alt="" style="width:120px;height:68px;object-fit:cover;border-radius:12px;border:1px solid var(--line);flex:none" />`;
       const sched = [a.startAt ? "From " + new Date(a.startAt).toLocaleString("en-IN") : "", a.endAt ? "Till " + new Date(a.endAt).toLocaleString("en-IN") : ""].filter(Boolean).join(" • ");
       return `<div class="row-item" style="cursor:default">${media}<div class="grow"><div class="strong">${esc(a.title)} <span class="meta">${isVideo ? "• VIDEO" : "• IMAGE"}</span></div><div class="meta">Order ${esc(a.order ?? 1)}${a.link ? " • " + esc(a.link) : ""}</div>${sched ? `<div class="meta">${esc(sched)}</div>` : ""}</div><span class="badge b-${cls}">${label}</span><div class="actions" style="margin-top:0"><button class="btn btn-ghost" data-ad="toggle" data-id="${esc(a.id)}">${a.active ? "Pause" : "Activate"}</button><button class="btn btn-bad" data-ad="delete" data-id="${esc(a.id)}">Delete</button></div></div>`;
-    }).join("") : '<div class="empty">Abhi koi ad nahi hai.</div>';
-    if (!$("adOrder").value) resetAdForm();
-  }
-  $("adList").addEventListener("click", async e => {
-    const b = e.target.closest("button[data-ad]"); if (!b) return;
-    const ad = ads.find(x => x.id === b.dataset.id); if (!ad) return;
-    try {
-      if (b.dataset.ad === "toggle") {
-        await withTimeout(updateDoc(doc(db, "ads", ad.id), { active: !ad.active }));
-        await logAction({ type: ad.active ? "ad_paused" : "ad_activated", by: me, reason: "Ad: " + ad.title });
-      } else {
-        if (!confirm("Ye ad delete karein? Ye wapas nahi aayega.")) return;
-        await withTimeout(deleteDoc(doc(db, "ads", ad.id)));
-        await logAction({ type: "ad_deleted", by: me, reason: "Ad: " + ad.title });
-        toast("Ad delete ho gaya.");
-      }
-    } catch (err) { toast(friendly(err), "err"); }
-  });
-
-  // ---------- Misc ----------
-  // Close modals on backdrop click
-  ["reasonModal", "userModal"].forEach(id => $(id).addEventListener("click", e => {
-    if (e.target.id === id) { closeModal(id); if (id === "reasonModal") { reasonResolve?.(null); reasonResolve = null; } }
-  }));
-  $("userModal").addEventListener("click", e => { if (e.target.id === "userModal") currentUid = null; });
-</script>
-</body>
-</html>
+    }).join("") : '<div class="emp
